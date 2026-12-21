@@ -13,11 +13,14 @@
 :root{
   --bg:#f7f7f5;--panel:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#e5e5e2;--soft:#f0f0ee;
   --accent:#0a66d8;--accent-soft:rgba(10,102,216,.09);--danger:#c9372c;
+  --line-strong:#8e8e8b;   /* 輸入框邊線：和白底至少 3:1，看得出哪裡可以打字 */
+  --amber:#a24d08;         /* 延長／變速標籤的字（淺色模式要夠深才讀得清） */
+  --stage:#0b0b0c;--stage-amber:#ff9f1c;--toast-bg:#2a2a2d;   /* 提詞畫面固定深色，不跟系統深淺色切換 */
   --r:10px;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#141415;--panel:#1c1c1e;--text:#ececed;--muted:#98989d;--line:#2d2d30;--soft:#242427;
-    --accent:#4c93ff;--accent-soft:rgba(76,147,255,.13)}
+    --accent:#4c93ff;--accent-soft:rgba(76,147,255,.13);--line-strong:#6b6b6f;--amber:#ffb35c}
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -43,15 +46,16 @@ button{cursor:pointer;touch-action:manipulation}
 .fields{display:flex;flex-wrap:wrap;gap:10px 12px;margin-bottom:14px}
 .field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .field.grow{flex:1 1 180px}
-.field input,.field select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px;font-size:14px;color:var(--text);min-width:0}
+.field input,.field select{height:34px;border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);padding:0 10px;font-size:14px;color:var(--text);min-width:0}
 .field input[type=number]{width:76px}
-.field input:focus,.field select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.field input:focus-visible,.field select:focus-visible,textarea:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .field input.bad{border-color:var(--danger)}
 .inline{display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px}
 .inline select{width:auto}
-textarea{flex:1;min-height:220px;resize:none;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:14px 16px;font-size:15px;line-height:1.9;tab-size:2}
+textarea{flex:1;min-height:220px;resize:none;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel);padding:14px 16px;font-size:15px;line-height:1.9;tab-size:2}
 details.help{margin-top:10px;font-size:13px;color:var(--muted)}
 details.help summary{cursor:pointer;color:var(--text);font-weight:500;padding:4px 0;list-style:none}
+details.help summary::-webkit-details-marker{display:none}   /* Safari 不吃 list-style:none，會多一個箭頭 */
 details.help summary::before{content:"›";display:inline-block;width:14px;transition:transform .15s}
 details.help[open] summary::before{transform:rotate(90deg)}
 details.help ul,details.help ol{margin:6px 0 4px;padding-left:20px}
@@ -73,16 +77,21 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
 .row .seg.rest{color:var(--muted)}
 .row .sep{display:inline-block;width:1px;height:1em;vertical-align:-2px;background:var(--line);margin:0 7px;box-shadow:0 0 0 .5px var(--muted)}
 .row.inst .txt{color:var(--muted);font-style:italic}
-.row .hmk{font-size:11px;font-weight:700;color:#b4570a;margin-left:3px;white-space:nowrap}
-@media (prefers-color-scheme:dark){.row .hmk{color:#ffb35c}}
-.row .pick.tempo{color:#b4570a;background:rgba(255,159,28,.14)}
-@media (prefers-color-scheme:dark){.row .pick.tempo{color:#ffb35c}}
+.row .hmk{font-size:11px;font-weight:700;color:var(--amber);margin-left:3px;white-space:nowrap}
+.row .pick.tempo{color:var(--amber);background:rgba(255,159,28,.14)}
 .row .pick{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:0 6px;margin-right:6px;vertical-align:1px;font-style:normal}
 .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .stepper button{width:28px;height:28px;border:0;background:transparent;font-size:16px;line-height:1;color:var(--muted)}
 .stepper button:hover{background:var(--soft);color:var(--text)}
 .stepper b{min-width:22px;text-align:center;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
 .empty{padding:28px 16px;text-align:center;color:var(--muted);font-size:14px}
+@media (hover:none){.stepper button{width:44px;height:44px}}   /* 平板上手指按得到 */
+@media (max-width:520px){   /* 手機：標題自己一行，四個按鈕平分下一行 */
+  .topbar{flex-wrap:wrap;gap:10px 8px}
+  .brand{flex-basis:100%}
+  .topbar .sp{display:none}
+  .topbar .btn{flex:1 1 0;padding:0 6px;min-width:0}
+}
 @media (max-width:860px){
   .edit{height:auto;min-height:100dvh}
   .grid{grid-template-columns:1fr}
@@ -93,15 +102,15 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
 }
 
 /* ===== 提詞模式 ===== */
-.prompter{position:fixed;inset:0;background:#0b0b0c;color:#fff;z-index:10;
+.prompter{position:fixed;inset:0;background:var(--stage);color:#fff;z-index:10;
   --fs:clamp(30px,min(6.4vw,8.6vh),108px);font-family:var(--font);user-select:none;-webkit-user-select:none}
-.scroller{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#333 transparent}
+.scroller{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
 .lines{position:relative;padding:42vh 7vw 62vh max(9vw,64px)}
 .ln{position:relative;font-size:calc(var(--fs)*.58);line-height:1.3;font-weight:500;color:rgba(255,255,255,.16);
   padding:.16em .38em;margin:.12em 0 .12em -.38em;border-radius:.28em;cursor:pointer;
   transition:font-size .3s ease,color .3s ease,background-color .3s ease;overflow-wrap:anywhere}
 .ln.gap{margin-top:.9em}
-.ln[data-d="2"]{color:rgba(255,255,255,.3)}
+.ln[data-d="2"]{color:rgba(255,255,255,.34)}
 .ln[data-d="1"]{color:rgba(255,255,255,.48)}
 .ln[data-d="0"]{font-size:var(--fs);font-weight:650;color:rgba(255,255,255,.5);background:rgba(255,255,255,.065)}
 .ln .seg{transition:color .18s ease}
@@ -113,8 +122,8 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
 .ln .left{display:none;margin-left:.6em;font-size:.5em;font-weight:600;font-style:normal;vertical-align:.25em;
   padding:.1em .55em;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;font-variant-numeric:tabular-nums}
 .ln.inst[data-d="0"] .left{display:inline-block}
-.ln .left.last{background:#fff;color:#000}
-.ln .hold{margin-left:.25em;font-size:.5em;font-weight:600;vertical-align:.3em;color:#ff9f1c;opacity:.75;white-space:nowrap}
+.ln .left.last{background:#fff;color:var(--stage)}
+.ln .hold{margin-left:.25em;font-size:.5em;font-weight:600;vertical-align:.3em;color:var(--stage-amber);opacity:.75;white-space:nowrap}
 .ln .bn{position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:max(.9vw,10px);font-size:13px;white-space:nowrap;font-weight:500;
   color:rgba(255,255,255,.28);font-variant-numeric:tabular-nums;font-style:normal;transition:opacity .2s}
 .ln[data-d="0"] .bn{color:rgba(255,255,255,.75)}
@@ -127,20 +136,24 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
 .prompter.playing{--bbh:calc(var(--big) + 7vh)}
 .beatbar{position:fixed;left:0;right:0;top:0;height:calc(var(--bbh) + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);
   display:flex;align-items:center;justify-content:center;gap:min(2.4vw,28px);pointer-events:none;
-  background:linear-gradient(#0b0b0c 80%,rgba(11,11,12,0));z-index:2;transition:height .35s ease}
+  background:linear-gradient(var(--stage) 80%,rgba(11,11,12,0));z-index:2;transition:height .35s ease}
 .bt{--sz:var(--small);width:var(--sz);height:var(--sz);flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-size:calc(var(--sz)*.42);font-weight:700;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.3);background:rgba(255,255,255,.07);
+  font-size:calc(var(--sz)*.42);font-weight:700;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.36);background:rgba(255,255,255,.07);
   will-change:transform;transform:translateZ(0);transition:width .35s ease,height .35s ease,font-size .35s ease}
 .prompter.playing .bt{--sz:var(--big)}
 .prompter.playing .scroller{top:calc(var(--bbh) + env(safe-area-inset-top))}
 .scroller{transition:top .35s ease}
-.bt.on{background:#fff;color:#000}
-.bt.one.on{background:#ff9f1c;color:#000}
+.bt.on{background:#fff;color:var(--stage)}
+.bt.one.on{background:var(--stage-amber);color:var(--stage)}
 .bt.on.holding{animation:hold 1s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){
+  .ln,.ln .seg,.beatbar,.bt,.scroller,.ctrl .pb,details.help summary::before{transition:none}
+  .bt.on.holding{animation:none;box-shadow:0 0 0 calc(var(--sz)*.08) rgba(255,255,255,.35)}
+}
 @keyframes hold{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.45)}50%{box-shadow:0 0 0 calc(var(--sz)*.12) rgba(255,255,255,0)}}
 .bt.one:not(.on){color:rgba(255,159,28,.6)}
 .countdown{position:fixed;left:0;right:0;top:calc(var(--bbh) + env(safe-area-inset-top) - 1vh);height:22vh;display:flex;align-items:center;justify-content:center;pointer-events:none;
-  background:linear-gradient(#0b0b0c 70%,rgba(11,11,12,0));z-index:1}
+  background:linear-gradient(var(--stage) 70%,rgba(11,11,12,0));z-index:1}
 .countdown div{font-size:min(19vh,26vw);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 
 .follow{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));height:40px;padding:0 18px;
@@ -159,12 +172,13 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
 .nudge span small{display:block;font-size:10px;color:rgba(255,255,255,.4)}
 .ctrl .sp{flex:1}
 .ctrl .info{font-size:13px;color:rgba(255,255,255,.55);text-align:right;line-height:1.3;font-variant-numeric:tabular-nums}
-.start{height:64px;min-width:168px;padding:0 26px;border-radius:16px;border:0;background:#fff;color:#000;font-size:21px;font-weight:700;letter-spacing:.04em}
+.start{height:64px;min-width:168px;padding:0 26px;border-radius:16px;border:0;background:#fff;color:var(--stage);font-size:21px;font-weight:700;letter-spacing:.04em}
 .start kbd{display:block;font:500 11px var(--font);color:rgba(0,0,0,.45);letter-spacing:0}
 .start:active{transform:scale(.98)}
 .prompter.running .start{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25)}
 .prompter.running .start kbd{color:rgba(255,255,255,.4)}
-.prompter.running .ctrl .pb,.prompter.running .ctrl .info{opacity:.22}
+.prompter.running .ctrl .info,.ctrl .pb:disabled{opacity:.22}
+.ctrl .pb:disabled{cursor:default}
 @media (max-width:700px){
   .ctrl{flex-wrap:wrap}
   .ctrl .info{display:none}
@@ -179,13 +193,12 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .dlg{padding:20px}
 .dlg h3{margin:0 0 4px;font-size:17px;font-weight:650}
 .dlg p{margin:0 0 14px;font-size:13.5px;color:var(--muted)}
-.qr{display:flex;align-items:center;justify-content:center;aspect-ratio:1;width:100%;background:#fff;border-radius:10px;border:1px solid var(--line);color:#666;font-size:13px;padding:10px;text-align:center}
+.qr{display:flex;align-items:center;justify-content:center;aspect-ratio:1;width:100%;background:#fff;border-radius:10px;border:1px solid var(--line);color:var(--muted);font-size:13px;padding:10px;text-align:center}
 .qr svg{width:100%;height:100%;display:block}
 .dlg .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .dlg .acts .sp{flex:1}
-.warn{color:var(--danger)!important;margin-top:12px!important;margin-bottom:0!important}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:14px;
-  background:#2a2a2d;color:#fff;border-radius:12px;padding:10px 12px 10px 16px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);max-width:calc(100vw - 32px)}
+.toast{position:fixed;inset:auto;margin:0;border:0;overflow:visible;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:14px;
+  background:var(--toast-bg);color:#fff;border-radius:12px;padding:10px 12px 10px 16px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);max-width:calc(100vw - 32px)}
 .toast button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:8px;height:30px;padding:0 12px;font-weight:600}
 .prompter:not([hidden]) ~ .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 </style>
@@ -281,7 +294,6 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     <label id="baseRow" class="field" style="margin-bottom:12px" hidden><span>這個網頁的正式網址（GitHub Pages）</span>
       <input id="baseUrl" type="url" placeholder="https://frednotfound.github.io/studio-prompter/" autocomplete="off"></label>
     <div id="qrBox" class="qr">產生中…</div>
-    <p id="shareWarn" class="warn" hidden></p>
     <div class="acts">
       <button id="btnCopy" class="btn">複製連結</button>
       <button id="btnNativeShare" class="btn" hidden>分享…</button>
@@ -291,7 +303,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   </div>
 </dialog>
 
-<div id="toast" class="toast" hidden></div>
+<div id="toast" class="toast" popover="manual" hidden></div>
 
 <script>
 'use strict';
@@ -308,6 +320,7 @@ Hold on | hold on
 如果風會說話 {4}
 它會不會 | 替我說`;
 
+const num = (v, d, lo, hi) => { const n = parseFloat(v); return n >= lo && n <= hi ? n : d; };
 function load(k, d){ try { return {...d, ...JSON.parse(localStorage.getItem(k) || '{}')}; } catch { return {...d}; } }
 let song = load(SKEY, DEF);
 const prefs = load(PKEY, {offset:0, cursor:0});
@@ -561,7 +574,7 @@ function start(){
   P.classList.add('running');
   $('pStart').firstChild.nodeValue = '停止';
   setCurrent(st.startCue, -1);
-  lockOn();
+  lockOn(); lockBtns(true);
 }
 function stop(finished){
   if (!st.run) return;
@@ -570,7 +583,7 @@ function stop(finished){
   st.queued = false; save();
   countEl.hidden = true; st.countN = 0; beatsOff();
   st.holding = false; beatEls.forEach(el => el.classList.remove('holding'));
-  P.classList.remove('running', 'playing');
+  P.classList.remove('running', 'playing'); lockBtns(false);
   $('pStart').firstChild.nodeValue = '開始';
   lineEls.forEach((el, i) => { const l = el.querySelector('.left'); if (l){ l.textContent = lenText(cues[i]); l.classList.remove('last'); } });
   markQueued();
@@ -578,13 +591,16 @@ function stop(finished){
   resumeFollow(); updateInfo();
   if (finished) toast('整首結束，起點已回到這次開始的那句');
 }
+const lockBtns = on => ['pExit', 'pHome', 'pFull'].forEach(id => { $(id).disabled = on; });
 function toggleRun(){ st.run ? stop(false) : start(); }
 function showCount(n){
   countEl.hidden = false; countNum.textContent = n;
   countNum.getAnimations().forEach(a => a.cancel());
+  if (calm.matches) return;
   countNum.animate([{opacity:1, transform:'scale(1.1)'}, {opacity:.5, transform:'scale(1)'}], {duration:Math.min(500, beatMs() * .9), easing:'ease-out', fill:'forwards'});
 }
 let beatEls = [];
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function renderBeats(){
   const bb = $('beatbar'), n = +song.beats;
   P.style.setProperty('--n', n);
@@ -596,6 +612,7 @@ function beatOn(k){
   beatEls.forEach((el, i) => el.classList.toggle('on', i === k));
   const el = beatEls[k]; if (!el) return;
   el.getAnimations().forEach(a => a.cancel());
+  if (calm.matches) return;
   el.animate([{transform:'translateY(-14%) scale(1.18)'}, {transform:'translateY(0) scale(1)'}], {duration:Math.min(260, beatMs() * .6), easing:'cubic-bezier(.2,.8,.3,1)'});
 }
 function beatsOff(){ beatEls.forEach(el => el.classList.remove('on')); }
@@ -721,8 +738,8 @@ function nudge(d){
 /* 提詞模式按鈕：用 pointerdown 讓觸控起點更準 */
 function tap(id, fn){
   const b = $(id);
-  b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); fn(); });
-  b.addEventListener('click', e => { if (e.detail === 0) fn(); });   /* 鍵盤 / 輔助工具觸發 */
+  b.addEventListener('pointerdown', e => { if (e.button || b.disabled) return; e.preventDefault(); fn(); });
+  b.addEventListener('click', e => { if (e.detail === 0 && !b.disabled) fn(); });   /* 鍵盤 / 輔助工具觸發 */
 }
 tap('pStart', toggleRun);
 tap('pMinus', () => nudge(-10));
@@ -742,10 +759,10 @@ document.addEventListener('keydown', e => {
   if (k === ' ' || e.code === 'Space'){ e.preventDefault(); if (!e.repeat) toggleRun(); }
   else if (k === 'ArrowDown'){ e.preventDefault(); moveCursor((st.run && !st.queued ? st.actual : prefs.cursor) + 1); }
   else if (k === 'ArrowUp'){ e.preventDefault(); moveCursor((st.run && !st.queued ? st.actual : prefs.cursor) - 1); }
-  else if (k === 'Home'){ e.preventDefault(); moveCursor(0); }
+  else if (k === 'Home'){ e.preventDefault(); if (!st.run) moveCursor(0); }
   else if (k === '[' || k === '-'){ nudge(-10); }
   else if (k === ']' || k === '=' || k === '+'){ nudge(10); }
-  else if (k === 'f' || k === 'F'){ setFull(!fsEl()); }
+  else if (k === 'f' || k === 'F'){ if (!st.run) setFull(!fsEl()); }
   else if (k === 'Escape'){ if (st.run) stop(false); else if (!fsEl()) exitPrompter(); }
 }, true);
 document.addEventListener('keyup', e => { if (st.mode === 'prompt' && (e.key === ' ' || e.code === 'Space')) e.preventDefault(); }, true);
@@ -771,7 +788,8 @@ async function unpack(str){
     }
   }
   const o = JSON.parse(new TextDecoder().decode(bytes));
-  return {...DEF, title:o.t ?? '', bpm:+o.b || 120, beats:+o.n || 4, unit:+o.u || 4, defBars:+o.d || 2, startBar:+o.s || 1, lead:+o.l || 0, lyrics:o.y ?? ''};
+  return {...DEF, title:String(o.t ?? ''), bpm:num(o.b, 120, 20, 400), beats:num(o.n, 4, 2, 7) | 0, unit:+o.u === 8 ? 8 : 4,
+    defBars:[1, 2, 4, 8].includes(+o.d) ? +o.d : 2, startBar:num(o.s, 1, 1, 9999) | 0, lead:[0, 0.5, 1, 2].includes(+o.l) ? +o.l : 0, lyrics:String(o.y ?? '')};
 }
 let shareUrl = '';
 const isWeb = /^https?:$/.test(location.protocol) && location.origin !== 'null';
@@ -782,8 +800,7 @@ function pageBase(){
   return b.split('#')[0];
 }
 async function buildShare(){
-  const box = $('qrBox'), warn = $('shareWarn'), base = pageBase();
-  warn.hidden = true;
+  const box = $('qrBox'), base = pageBase();
   if (!base){ shareUrl = ''; box.textContent = '先在上面填入這個網頁放在 GitHub Pages 的網址'; return; }
   shareUrl = base + '#s=' + await pack();
   try {
@@ -808,10 +825,11 @@ $('baseUrl').addEventListener('change', () => { prefs.base = $('baseUrl').value.
 $('btnCopy').addEventListener('click', async () => {
   if (!shareUrl) return;
   try { await navigator.clipboard.writeText(shareUrl); toast('已複製連結'); }
-  catch { prompt('複製這個連結：', shareUrl); }
+  catch { toast(`無法自動複製，請改用${navigator.share ? '「分享…」或' : ''}平板掃 QR code`); }
 });
 $('btnNativeShare').addEventListener('click', () => { if (shareUrl) navigator.share({title: song.title || '提詞器歌曲', url: shareUrl}).catch(() => {}); });
 $('btnCloseDlg').addEventListener('click', () => $('shareDlg').close());
+$('shareDlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });   /* 點到視窗外的暗處 */
 
 async function importFromHash(){
   /* 歌曲留在網址上：換到別的 App／瀏覽器打開、重新整理、加到主畫面都還在 */
@@ -851,7 +869,7 @@ function textToSong(text, fallbackTitle){
   const out = {...DEF, title: fallbackTitle || ''};
   const cut = text.match(/^---[ \t]*$/m);
   if (!cut){ out.lyrics = text.trim(); return out; }          /* 沒有設定區：整份當歌詞 */
-  const head = text.slice(0, cut.index), num = (v, d, lo, hi) => { const n = parseFloat(v); return n >= lo && n <= hi ? n : d; };
+  const head = text.slice(0, cut.index);
   head.split('\n').forEach(line => {
     const m = line.match(/^\s*([^:：#]+?)\s*[:：]\s*(.*)$/); if (!m) return;
     const k = m[1].trim(), v = m[2].trim();
@@ -889,8 +907,13 @@ let toastT;
 function toast(msg, label, fn){
   const t = $('toast');
   t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
-  if (label) t.querySelector('button').onclick = () => { t.hidden = true; fn(); };
-  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, label ? 7000 : 3000);
+  if (label) t.querySelector('button').onclick = () => { showToast(false); fn(); };
+  showToast(true); clearTimeout(toastT); toastT = setTimeout(() => showToast(false), label ? 7000 : 3000);
+}
+/* 用 popover 把提示放到最上層（蓋過分享視窗）；舊瀏覽器沒有 popover 就照原本方式顯示 */
+function showToast(on){
+  const t = $('toast'); t.hidden = !on;
+  try { if (t.matches(':popover-open')) t.hidePopover(); if (on) t.showPopover(); } catch {}
 }
 
 applySong();
