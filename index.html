@@ -631,7 +631,8 @@ function tick(now){
       }
       setCurrent(ci, si);
       if (c.inst){
-        const l = lineEls[ci].querySelector('.left'), left = c.sb + c.len - disp;
+        /* 倒數跟著節拍器（實際拍點 pos）走，不受「換句提前」影響；提前亮起時先停在全長 */
+        const l = lineEls[ci].querySelector('.left'), left = Math.min(c.len, c.sb + c.len - pos);
         const t = left <= B ? String(Math.ceil(left)) : `剩 ${Math.ceil(left / B)} 小節`;
         if (l.textContent !== t){ l.textContent = t; l.classList.toggle('last', left <= B); }
       }
