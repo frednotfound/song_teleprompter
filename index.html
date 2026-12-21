@@ -219,7 +219,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
         </label>
         <label class="field"><span>起始小節</span><input id="fStartBar" type="number" inputmode="numeric" min="1" step="1"></label>
         <label class="field"><span>換句提前</span>
-          <select id="fLead"><option value="0">不提前</option><option value="1">1 拍</option><option value="2">2 拍</option></select>
+          <select id="fLead"><option value="0">不提前</option><option value="0.5">0.5 拍</option><option value="1">1 拍</option><option value="2">2 拍</option></select>
         </label>
       </div>
       <textarea id="fLyrics" spellcheck="false" autocapitalize="off" placeholder="把整首歌詞貼在這裡，一行一句"></textarea>
@@ -831,7 +831,7 @@ function textToSong(text, fallbackTitle){
     else if (k === '拍號'){ const t = v.match(/(\d+)\s*\/\s*(\d+)/); if (t){ out.beats = num(t[1], 4, 2, 7) | 0; out.unit = +t[2] === 8 ? 8 : 4; } }
     else if (k.startsWith('每行預設')) out.defBars = [1, 2, 4, 8].includes(+v) ? +v : 2;
     else if (k.startsWith('起始小節')) out.startBar = num(v, 1, 1, 9999) | 0;
-    else if (k.startsWith('換句提前')) out.lead = [0, 1, 2].includes(+v) ? +v : 0;
+    else if (k.startsWith('換句提前')) out.lead = [0, 0.5, 1, 2].includes(+v) ? +v : 0;
   });
   out.lyrics = text.slice(cut.index + cut[0].length).replace(/^\n/, '').replace(/\s+$/, '');
   return out;
