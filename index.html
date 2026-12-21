@@ -313,7 +313,8 @@ let song = load(SKEY, DEF);
 const prefs = load(PKEY, {offset:0, cursor:0});
 if (localStorage.getItem(SKEY) === null) song.lyrics = SAMPLE;
 let saveT;
-function save(){ try { localStorage.setItem(SKEY, JSON.stringify(song)); localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch {} }
+let linked = '';   /* 從連結載入的歌（JSON）；本機改過歌詞或設定後，網址上的 #s= 就拿掉 */
+function save(){ if (linked && JSON.stringify(song) !== linked){ linked = ''; history.replaceState(null, '', location.pathname + location.search); } try { localStorage.setItem(SKEY, JSON.stringify(song)); localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch {} }
 function saveSoon(){ clearTimeout(saveT); saveT = setTimeout(save, 250); }
 
 /* ---------- 解析歌詞 ---------- */
@@ -762,7 +763,13 @@ async function pack(){
 }
 async function unpack(str){
   let bytes = b64u.dec(str.slice(1));
-  if (str[0] === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+  if (str[0] === 'z'){
+    try { bytes = await pipe(bytes, new DecompressionStream('deflate-raw')); }
+    catch {   /* 舊版 iPadOS（16.4 以前）不支援解壓縮，改用小型解壓程式 */
+      if (!window.fflate) await loadScript(FFLATE_SRC);
+      bytes = fflate.inflateSync(bytes);
+    }
+  }
   const o = JSON.parse(new TextDecoder().decode(bytes));
   return {...DEF, title:o.t ?? '', bpm:+o.b || 120, beats:+o.n || 4, unit:+o.u || 4, defBars:+o.d || 2, startBar:+o.s || 1, lead:+o.l || 0, lyrics:o.y ?? ''};
 }
@@ -788,6 +795,7 @@ async function buildShare(){
   }
 }
 const QR_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+const FFLATE_SRC = 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js';
 function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 $('btnShare').addEventListener('click', async () => {
   $('qrBox').textContent = '產生中…';
@@ -806,14 +814,19 @@ $('btnNativeShare').addEventListener('click', () => { if (shareUrl) navigator.sh
 $('btnCloseDlg').addEventListener('click', () => $('shareDlg').close());
 
 async function importFromHash(){
+  /* 歌曲留在網址上：換到別的 App／瀏覽器打開、重新整理、加到主畫面都還在 */
   const m = location.hash.match(/[#&]s=([A-Za-z0-9_-]+)/); if (!m) return;
-  history.replaceState(null, '', location.pathname + location.search);
   try {
     const incoming = await unpack(m[1]);
     const prev = {...song}, prevCursor = prefs.cursor;
-    const changed = prev.lyrics.trim() && prev.lyrics !== incoming.lyrics && prev.lyrics !== SAMPLE;
-    song = incoming; prefs.cursor = 0; save(); applySong();
-    enterPrompter(false);
+    const same = JSON.stringify(prev) === JSON.stringify(incoming);
+    const changed = !same && prev.lyrics.trim() && prev.lyrics !== incoming.lyrics && prev.lyrics !== SAMPLE;
+    song = incoming; linked = JSON.stringify(song);
+    if (!same) prefs.cursor = 0;            /* 同一首歌重新打開：保留上次的起點 */
+    save(); applySong();
+    if (st.mode === 'prompt'){ stop(false); renderLines(); resumeFollow(); snapScroll(); }
+    else enterPrompter(false);
+    if (same) return;
     const name = song.title ? `「${song.title}」` : '歌曲';
     if (changed) toast(`已載入${name}`, '復原', () => { song = prev; prefs.cursor = prevCursor; save(); applySong(); renderLines(); snapScroll(); });
     else toast(`已載入${name}`);
@@ -882,6 +895,7 @@ function toast(msg, label, fn){
 
 applySong();
 importFromHash();
+window.addEventListener('hashchange', importFromHash);   /* 同一個分頁打開另一首歌的連結 */
 </script>
 </body>
 </html>
