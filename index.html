@@ -229,7 +229,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
           <li>一行 = 一句，佔「每行預設」的小節數；空行只是段落間距</li>
           <li><code>清晨的光 | 落在窗邊</code> 用 <code>|</code> 切小節：2 小節、各唱一段，唱到哪段哪段亮</li>
           <li>結尾多一個 <code>|</code> = 多拖一小節長音</li>
-          <li>行尾 <code>{4}</code> = 這句佔 4 小節（右邊 − / + 也會自動幫你寫）</li>
+          <li>行尾 <code>{4}</code> = 這句佔 4 小節（右邊 − / + 也會自動幫你寫）；<code>{2拍}</code> = 只佔 2 拍，例如 <code>[過門] {2拍}</code></li>
           <li><code>[前奏] {8}</code> = 純音樂段，提詞畫面會倒數剩幾小節</li>
           <li>變速：單獨一行 <code>@90</code> = 從下一句起變成 90 BPM；<code>@~90</code> = 下一句裡慢慢變到 90（漸慢／漸快），要橫跨幾小節就寫 <code>@~90 {4}</code></li>
           <li>延長記號：<code>+2</code> = 多拖 2 拍（小節數不變，節拍燈會停在那拍閃爍）。寫在行尾 = 整句最後一拍；寫在句中某段後面，例如 <code>我愛你 +2 | 在每個夜裡</code> = 那一小節的最後一拍</li>
@@ -317,9 +317,11 @@ function save(){ try { localStorage.setItem(SKEY, JSON.stringify(song)); localSt
 function saveSoon(){ clearTimeout(saveT); saveT = setTimeout(save, 250); }
 
 /* ---------- 解析歌詞 ---------- */
-let cues = [], totalBars = 0;
+let cues = [], totalBeats = 0;
+const fmtBars = v => String(Math.round(v * 100) / 100);
 function parse(){
-  cues = []; totalBars = 0;
+  const B = +song.beats;
+  cues = []; totalBeats = 0;
   let gap = false, tempo = null;
   song.lyrics.split('\n').forEach((raw, li) => {
     let t = raw.trim();
@@ -327,7 +329,7 @@ function parse(){
     const tm = t.match(/^@\s*(~|→|->)?\s*(\d+(?:\.\d+)?)\s*(?:\{\s*(\d{1,3})\s*\})?\s*$/);
     if (tm){ const to = +tm[2]; if (to >= 20 && to <= 400) tempo = {to, ramp: !!tm[1], span: tm[3] ? +tm[3] : 0}; return; }
     const sx = splitSuffix(t); t = sx.t;
-    const n = sx.n, tailHold = sx.hold;
+    const n = sx.n, inBeats = sx.inBeats, tailHold = sx.hold;
     let early = 0;
     const em = t.match(/^>\s*(\d+(?:\.\d+)?)\s*|^(>+)\s*/);
     if (em){ early = em[1] ? +em[1] : em[2].length; t = t.slice(em[0].length).trim(); }
@@ -345,34 +347,36 @@ function parse(){
     if (tailHold) holdAt[segs.length - 1] = tailHold;
     const minBars = segs.length;
     const auto = segs.length > 1 ? segs.length : +song.defBars;
-    const bars = Math.max(minBars, n ?? auto);
+    /* 長度一律換成「拍」：{n} = n 小節，{n拍} = n 拍（可以不滿一小節，例如 2 拍的過門） */
+    const len = inBeats ? Math.max(1, n) : Math.max(minBars, n ?? auto) * B;
+    const sb = totalBeats;
     /* 換成「第幾拍要延長」：第 k 段佔第 k 小節，最後一段延伸到整句結尾 */
     const holds = [];
-    holdAt.forEach((h, k) => { if (h) holds.push({beat: (totalBars + (k === segs.length - 1 ? bars : k + 1)) * song.beats - 1, h}); });
+    holdAt.forEach((h, k) => { if (h) holds.push({beat: sb + Math.min(len, k === segs.length - 1 ? len : (k + 1) * B) - 1, h}); });
     const prev = cues[cues.length - 1];
-    if (prev) early = Math.min(early, prev.bars * song.beats - .25);
-    cues.push({li, segs, inst, bars, auto, minBars, explicit: n != null, gap, early, tempo, holdAt, tailHold, holds, startBar: totalBars});
-    totalBars += bars; gap = false; tempo = null;
+    if (prev) early = Math.min(early, prev.len - .25);
+    cues.push({li, segs, inst, sb, len, bars: len / B, inBeats, auto, minBars, explicit: n != null, gap, early, tempo, holdAt, tailHold, holds});
+    totalBeats += len; gap = false; tempo = null;
   });
   buildTempo();
   prefs.cursor = Math.max(0, Math.min(prefs.cursor | 0, cues.length - 1));
 }
-function cueAt(bar){
-  for (let i = 0; i < cues.length; i++) if (bar < cues[i].startBar + cues[i].bars) return i;
+function cueAt(beat){
+  for (let i = 0; i < cues.length; i++) if (beat < cues[i].sb + cues[i].len) return i;
   return cues.length - 1;
 }
 /* ---------- 速度地圖：把「第幾拍」和「經過幾毫秒」互相換算（支援突然變速與漸變） ---------- */
 let tsegs = [];
 function buildTempo(){
-  const B = +song.beats, total = totalBars * B;
+  const B = +song.beats, total = totalBeats;
   let bpm = +song.bpm, beat = 0;
   tsegs = [];
   const push = (L, b0, b1) => { if (L > 0){ tsegs.push({s:beat, L, b0, b1}); beat += L; } };
   cues.forEach(c => {
     if (!c.tempo) return;
-    const at = Math.max(beat, c.startBar * B);
+    const at = Math.max(beat, c.sb);
     push(at - beat, bpm, bpm);
-    if (c.tempo.ramp) push(Math.min((c.tempo.span || c.bars) * B, total - at), bpm, c.tempo.to);
+    if (c.tempo.ramp) push(Math.min(c.tempo.span ? c.tempo.span * B : c.len, total - at), bpm, c.tempo.to);
     bpm = c.tempo.to;
   });
   tsegs.push({s:beat, L:Infinity, b0:bpm, b1:bpm});
@@ -404,39 +408,45 @@ const fmtBpm = v => String(Math.round(v * 10) / 10);
 
 /* 行尾的 {小節數} 與 +延長拍數，順序不拘 */
 function splitSuffix(t){
-  let n = null, hold = 0;
+  let n = null, hold = 0, inBeats = false;
   for (let k = 0; k < 2; k++){
-    const a = t.match(/\{\s*(\d{1,3})\s*\}\s*$/);
-    if (a){ n = Math.max(1, +a[1]); t = t.slice(0, a.index).trim(); continue; }
+    const a = t.match(/\{\s*(\d{1,3})\s*(拍)?\s*\}\s*$/);
+    if (a){ n = Math.max(1, +a[1]); inBeats = !!a[2]; t = t.slice(0, a.index).trim(); continue; }
     const b = t.match(/\+\s*(\d+(?:\.\d+)?)\s*$/);
     if (b){ hold = Math.min(16, +b[1]); t = t.slice(0, b.index).trim(); continue; }
   }
-  return {t, n, hold};
+  return {t, n, hold, inBeats};
 }
 
 /* 顯示用：考慮弱起提前拍數，找出這一拍該亮哪一句 */
 function cueAtBeat(beat){
   let k = 0;
-  for (let i = 0; i < cues.length; i++){ if (beat >= cues[i].startBar * song.beats - cues[i].early) k = i; else break; }
+  for (let i = 0; i < cues.length; i++){ if (beat >= cues[i].sb - cues[i].early) k = i; else break; }
   return k;
 }
 /* 重寫一行的結尾：只有小節數和「預設值」不同時才寫 {n} */
-function withBars(raw, c, nb, auto){
+function withBars(raw, c, nb, auto, beats){
   let t = splitSuffix(raw.trim()).t;
-  if (nb !== auto) t += ' {' + nb + '}';
+  if (beats) t += ' {' + nb + '拍}';
+  else if (nb !== auto) t += ' {' + nb + '}';
   if (c.tailHold) t += ' +' + c.tailHold;
   return t;
 }
-function setBars(i, nb){
+function setBars(i, delta){
   const c = cues[i]; if (!c) return;
-  nb = Math.max(c.minBars, Math.min(999, nb));
   const lines = song.lyrics.split('\n');
-  lines[c.li] = withBars(lines[c.li], c, nb, c.auto);
+  if (c.inBeats) lines[c.li] = withBars(lines[c.li], c, Math.max(1, Math.min(999, c.len + delta)), 0, true);
+  else lines[c.li] = withBars(lines[c.li], c, Math.max(c.minBars, Math.min(999, c.bars + delta)), c.auto);
   song.lyrics = lines.join('\n');
   $('fLyrics').value = song.lyrics;
   refresh(); saveSoon();
 }
-const barNo = c => c.startBar + (+song.startBar || 1);
+/* GarageBand 格線上的位置：第幾小節（不在小節開頭時加上「·第幾拍」） */
+function barNo(c){
+  const B = +song.beats, bar = Math.floor(c.sb / B) + (+song.startBar || 1), bt = c.sb % B;
+  return bt ? `${bar}·${bt + 1}` : String(bar);
+}
+const lenText = c => c.len % song.beats ? `${c.len} 拍` : `${c.len / song.beats} 小節`;
 function fmtDur(sec){ sec = Math.round(sec); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
 
 /* ---------- 編輯模式 ---------- */
@@ -454,13 +464,13 @@ function renderPreview(){
   el.innerHTML = cues.map((c, i) => `<li class="row${c.inst ? ' inst' : ''}${c.gap ? ' gap' : ''}${i === prefs.cursor ? ' sel' : ''}" data-i="${i}">
     <span class="bar">${barNo(c)}</span>
     <span class="txt">${c.tempo ? `<span class="pick tempo">${c.tempo.ramp ? `漸變 → ${fmtBpm(c.tempo.to)}` : `速度 ${fmtBpm(c.tempo.to)}`}</span>` : ''}${c.early ? `<span class="pick">提前 ${c.early} 拍</span>` : ''}${c.inst ? esc(c.segs[0]) : c.segs.map((s, k) => (s ? `<span class="seg">${esc(s)}</span>` : '<span class="seg rest">～</span>') + (c.holdAt[k] ? `<span class="hmk">⌒+${c.holdAt[k]}</span>` : '')).join('<i class="sep"></i>')}${c.inst && c.holdAt[0] ? `<span class="hmk">⌒+${c.holdAt[0]}</span>` : ''}</span>
-    <span class="stepper"><button data-act="-1" aria-label="少一小節">−</button><b>${c.bars}</b><button data-act="1" aria-label="多一小節">+</button></span></li>`).join('');
-  $('sumInfo').textContent = `${cues.length} 句 · ${totalBars} 小節 · 約 ${fmtDur(beatToMs(totalBars * song.beats) / 1000)}`;
+    <span class="stepper"><button data-act="-1" aria-label="少一小節">−</button><b>${c.inBeats ? c.len + '拍' : c.bars}</b><button data-act="1" aria-label="多一小節">+</button></span></li>`).join('');
+  $('sumInfo').textContent = `${cues.length} 句 · ${fmtBars(totalBeats / song.beats)} 小節 · 約 ${fmtDur(beatToMs(totalBeats) / 1000)}`;
 }
 $('preview').addEventListener('click', e => {
   const row = e.target.closest('.row'); if (!row) return;
   const i = +row.dataset.i, b = e.target.closest('button');
-  if (b){ setBars(i, cues[i].bars + (+b.dataset.act)); return; }
+  if (b){ setBars(i, +b.dataset.act); return; }
   prefs.cursor = i; saveSoon();
   document.querySelectorAll('#preview .row').forEach(r => r.classList.toggle('sel', +r.dataset.i === i));
 });
@@ -478,7 +488,7 @@ F.defBars.addEventListener('change', () => {
   const nd = +F.defBars.value, before = song.lyrics;
   const lines = song.lyrics.split('\n');
   cues.forEach(c => {
-    if (c.segs.length > 1) return;                     /* 有 | 的句子小節數由 | 決定，不受影響 */
+    if (c.segs.length > 1 || c.inBeats) return;        /* 有 | 或用「拍」寫的句子不受預設影響 */
     if (c.explicit === (c.bars !== nd)) return;         /* 寫法已經正確 */
     lines[c.li] = withBars(lines[c.li], c, c.bars, nd);
   });
@@ -504,7 +514,7 @@ function renderLines(){
   linesEl.innerHTML = cues.map((c, i) => `<div class="ln${c.inst ? ' inst' : ''}${c.gap ? ' gap' : ''}" data-i="${i}" data-d="3"><span class="bn">${barNo(c)}</span><span class="tx">${
     c.inst ? esc(c.segs[0]) + (c.holdAt[0] ? `<span class="hold">⌒+${c.holdAt[0]}</span>` : '')
       : c.segs.map((s, k) => `<span class="seg">${esc(s)}${c.holdAt[k] ? `<span class="hold">⌒+${c.holdAt[k]}</span>` : ''}</span>`).join('')
-  }</span>${c.inst ? `<span class="left">${c.bars} 小節</span>` : ''}</div>`).join('');
+  }</span>${c.inst ? `<span class="left">${lenText(c)}</span>` : ''}</div>`).join('');
   lineEls = [...linesEl.children];
   renderBeats();
   st.cur = -1; st.seg = -9;
@@ -528,7 +538,8 @@ function setCurrent(i, seg){
 function markQueued(){ lineEls.forEach(el => el.classList.toggle('queued', st.run && +el.dataset.i === prefs.cursor)); }
 function updateInfo(){
   const c = cues[prefs.cursor];
-  $('pInfo').innerHTML = c ? `${fmtBpm(bpmAt(c.startBar * song.beats))} BPM · ${song.beats}/${song.unit}<br>從第 ${barNo(c)} 小節開始` : '';
+  const pos = c ? barNo(c).split('·') : [];
+  $('pInfo').innerHTML = c ? `${fmtBpm(bpmAt(c.sb))} BPM · ${song.beats}/${song.unit}<br>從第 ${pos[0]} 小節${pos[1] ? `第 ${pos[1]} 拍` : ''}開始` : '';
   const o = prefs.offset;
   $('pOffset').innerHTML = `${o > 0 ? '+' : ''}${o} ms<small>字幕偏移</small>`;
 }
@@ -539,7 +550,7 @@ function start(){
   if (!cues.length || st.run) return;
   const now = performance.now();
   st.startCue = prefs.cursor; st.actual = prefs.cursor;
-  st.startBeat = cues[st.startCue].startBar * song.beats;
+  st.startBeat = cues[st.startCue].sb;
   st.startMs = beatToMs(st.startBeat);
   st.cbm = 60000 / bpmAt(st.startBeat);          /* 預備拍用起點那句的速度 */
   st.lastPos = st.startBeat;
@@ -560,7 +571,7 @@ function stop(finished){
   st.holding = false; beatEls.forEach(el => el.classList.remove('holding'));
   P.classList.remove('running', 'playing');
   $('pStart').firstChild.nodeValue = '開始';
-  lineEls.forEach((el, i) => { const l = el.querySelector('.left'); if (l){ l.textContent = cues[i].bars + ' 小節'; l.classList.remove('last'); } });
+  lineEls.forEach((el, i) => { const l = el.querySelector('.left'); if (l){ l.textContent = lenText(cues[i]); l.classList.remove('last'); } });
   markQueued();
   st.seg = -9; setCurrent(prefs.cursor, -1);
   resumeFollow(); updateInfo();
@@ -596,7 +607,11 @@ function tick(now){
     if (h !== st.holding){ st.holding = h; beatEls.forEach(el => el.classList.toggle('holding', h)); }
     if (pos >= st.startBeat - B){
       const bi = Math.floor(pos);
-      if (bi !== st.beat){ st.beat = bi; beatOn(((bi % B) + B) % B); }
+      if (bi !== st.beat){
+        st.beat = bi;
+        const ac = cues[pos < st.startBeat ? st.startCue : cueAt(pos)];   /* 每句都從第 1 拍開始數，短小節後會自動回到 1 */
+        beatOn((((bi - ac.sb) % B) + B) % B);
+      }
     }
     if (now < st.t0){
       const n = Math.max(1, Math.min(B, Math.ceil((st.t0 - now) / bm)));
@@ -604,19 +619,19 @@ function tick(now){
     } else {
       if (st.countN){ st.countN = 0; countEl.hidden = true; }
       if (!P.classList.contains('playing')) P.classList.add('playing');
-      if (pos >= totalBars * B){ stop(true); return; }
-      st.actual = cueAt(pos / B);
-      const disp = Math.min(pos + (+song.lead), totalBars * B - 1e-6);
+      if (pos >= totalBeats){ stop(true); return; }
+      st.actual = cueAt(pos);
+      const disp = Math.min(pos + (+song.lead), totalBeats - 1e-6);
       const ci = cueAtBeat(disp), c = cues[ci];
       let si = -1;
       if (!c.inst){
-        si = Math.max(0, Math.min(Math.floor(disp / B) - c.startBar, c.segs.length - 1));
+        si = Math.max(0, Math.min(Math.floor((disp - c.sb) / B), c.segs.length - 1));
         while (si > 0 && !c.segs[si]) si--;
         if (!c.segs[si]) si = -3;
       }
       setCurrent(ci, si);
       if (c.inst){
-        const l = lineEls[ci].querySelector('.left'), left = (c.startBar + c.bars) * B - disp;
+        const l = lineEls[ci].querySelector('.left'), left = c.sb + c.len - disp;
         const t = left <= B ? String(Math.ceil(left)) : `剩 ${Math.ceil(left / B)} 小節`;
         if (l.textContent !== t){ l.textContent = t; l.classList.toggle('last', left <= B); }
       }
