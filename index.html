@@ -73,6 +73,10 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
 .row .seg.rest{color:var(--muted)}
 .row .sep{display:inline-block;width:1px;height:1em;vertical-align:-2px;background:var(--line);margin:0 7px;box-shadow:0 0 0 .5px var(--muted)}
 .row.inst .txt{color:var(--muted);font-style:italic}
+.row .hmk{font-size:11px;font-weight:700;color:#b4570a;margin-left:3px;white-space:nowrap}
+@media (prefers-color-scheme:dark){.row .hmk{color:#ffb35c}}
+.row .pick.tempo{color:#b4570a;background:rgba(255,159,28,.14)}
+@media (prefers-color-scheme:dark){.row .pick.tempo{color:#ffb35c}}
 .row .pick{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:0 6px;margin-right:6px;vertical-align:1px;font-style:normal}
 .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .stepper button{width:28px;height:28px;border:0;background:transparent;font-size:16px;line-height:1;color:var(--muted)}
@@ -110,6 +114,7 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
   padding:.1em .55em;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;font-variant-numeric:tabular-nums}
 .ln.inst[data-d="0"] .left{display:inline-block}
 .ln .left.last{background:#fff;color:#000}
+.ln .hold{margin-left:.25em;font-size:.5em;font-weight:600;vertical-align:.3em;color:#ff9f1c;opacity:.75;white-space:nowrap}
 .ln .bn{position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:max(.9vw,10px);font-size:13px;white-space:nowrap;font-weight:500;
   color:rgba(255,255,255,.28);font-variant-numeric:tabular-nums;font-style:normal;transition:opacity .2s}
 .ln[data-d="0"] .bn{color:rgba(255,255,255,.75)}
@@ -117,20 +122,22 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
 .ln.queued{box-shadow:inset 3px 0 0 #fff}
 .lines .empty{color:rgba(255,255,255,.45);font-size:22px;padding:0}
 
-.prompter{--n:4;--small:min(9vh,8.5vw,84px);--big:min(30vh,calc((88vw - (var(--n) - 1) * 2.4vw) / var(--n)));
+.prompter{--n:4;--small:min(9vh,8.5vw,84px);--big:min(22vh,calc((70vw - (var(--n) - 1) * 2.4vw) / var(--n)));
   --bbh:calc(var(--small) + 6vh)}
-.prompter.playing{--bbh:calc(var(--big) + 9vh)}
+.prompter.playing{--bbh:calc(var(--big) + 7vh)}
 .beatbar{position:fixed;left:0;right:0;top:0;height:calc(var(--bbh) + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);
   display:flex;align-items:center;justify-content:center;gap:min(2.4vw,28px);pointer-events:none;
   background:linear-gradient(#0b0b0c 80%,rgba(11,11,12,0));z-index:2;transition:height .35s ease}
 .bt{--sz:var(--small);width:var(--sz);height:var(--sz);flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-size:calc(var(--sz)*.46);font-weight:700;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.3);background:rgba(255,255,255,.07);
+  font-size:calc(var(--sz)*.42);font-weight:700;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.3);background:rgba(255,255,255,.07);
   will-change:transform;transform:translateZ(0);transition:width .35s ease,height .35s ease,font-size .35s ease}
 .prompter.playing .bt{--sz:var(--big)}
 .prompter.playing .scroller{top:calc(var(--bbh) + env(safe-area-inset-top))}
 .scroller{transition:top .35s ease}
 .bt.on{background:#fff;color:#000}
 .bt.one.on{background:#ff9f1c;color:#000}
+.bt.on.holding{animation:hold 1s ease-in-out infinite}
+@keyframes hold{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.45)}50%{box-shadow:0 0 0 calc(var(--sz)*.12) rgba(255,255,255,0)}}
 .bt.one:not(.on){color:rgba(255,159,28,.6)}
 .countdown{position:fixed;left:0;right:0;top:calc(var(--bbh) + env(safe-area-inset-top) - 1vh);height:22vh;display:flex;align-items:center;justify-content:center;pointer-events:none;
   background:linear-gradient(#0b0b0c 70%,rgba(11,11,12,0));z-index:1}
@@ -224,6 +231,8 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
           <li>結尾多一個 <code>|</code> = 多拖一小節長音</li>
           <li>行尾 <code>{4}</code> = 這句佔 4 小節（右邊 − / + 也會自動幫你寫）</li>
           <li><code>[前奏] {8}</code> = 純音樂段，提詞畫面會倒數剩幾小節</li>
+          <li>變速：單獨一行 <code>@90</code> = 從下一句起變成 90 BPM；<code>@~90</code> = 下一句裡慢慢變到 90（漸慢／漸快），要橫跨幾小節就寫 <code>@~90 {4}</code></li>
+          <li>延長記號：<code>+2</code> = 多拖 2 拍（小節數不變，節拍燈會停在那拍閃爍）。寫在行尾 = 整句最後一拍；寫在句中某段後面，例如 <code>我愛你 +2 | 在每個夜裡</code> = 那一小節的最後一拍</li>
           <li>弱起（從前一小節後半拍就開始唱）：行首加 <code>&gt;</code> = 這句提前 1 拍亮，<code>&gt;&gt;</code> = 提前 2 拍，也可寫 <code>&gt;1.5</code></li>
         </ul>
       </details>
@@ -311,13 +320,14 @@ function saveSoon(){ clearTimeout(saveT); saveT = setTimeout(save, 250); }
 let cues = [], totalBars = 0;
 function parse(){
   cues = []; totalBars = 0;
-  let gap = false;
+  let gap = false, tempo = null;
   song.lyrics.split('\n').forEach((raw, li) => {
     let t = raw.trim();
     if (!t){ if (cues.length) gap = true; return; }
-    let n = null;
-    const m = t.match(/\{\s*(\d{1,3})\s*\}\s*$/);
-    if (m){ n = Math.max(1, +m[1]); t = t.slice(0, m.index).trim(); }
+    const tm = t.match(/^@\s*(~|→|->)?\s*(\d+(?:\.\d+)?)\s*(?:\{\s*(\d{1,3})\s*\})?\s*$/);
+    if (tm){ const to = +tm[2]; if (to >= 20 && to <= 400) tempo = {to, ramp: !!tm[1], span: tm[3] ? +tm[3] : 0}; return; }
+    const sx = splitSuffix(t); t = sx.t;
+    const n = sx.n, tailHold = sx.hold;
     let early = 0;
     const em = t.match(/^>\s*(\d+(?:\.\d+)?)\s*|^(>+)\s*/);
     if (em){ early = em[1] ? +em[1] : em[2].length; t = t.slice(em[0].length).trim(); }
@@ -325,34 +335,103 @@ function parse(){
     const im = t.match(/^\[(.*)\]$/);
     if (im){ inst = true; t = im[1].trim() || '間奏'; }
     else if (!t){ inst = true; t = '…'; }
-    const segs = inst ? [t] : t.split('|').map(s => s.trim());
+    const holdAt = [];                        /* 每一段（小節）結尾的延長拍數 */
+    const segs = (inst ? [t] : t.split('|')).map((x, k) => {
+      x = x.trim();
+      const hm = inst ? null : x.match(/\+\s*(\d+(?:\.\d+)?)\s*$/);
+      if (hm){ holdAt[k] = Math.min(16, +hm[1]); x = x.slice(0, hm.index).trim(); }
+      return x;
+    });
+    if (tailHold) holdAt[segs.length - 1] = tailHold;
     const minBars = segs.length;
     const auto = segs.length > 1 ? segs.length : +song.defBars;
     const bars = Math.max(minBars, n ?? auto);
+    /* 換成「第幾拍要延長」：第 k 段佔第 k 小節，最後一段延伸到整句結尾 */
+    const holds = [];
+    holdAt.forEach((h, k) => { if (h) holds.push({beat: (totalBars + (k === segs.length - 1 ? bars : k + 1)) * song.beats - 1, h}); });
     const prev = cues[cues.length - 1];
     if (prev) early = Math.min(early, prev.bars * song.beats - .25);
-    cues.push({li, segs, inst, bars, auto, minBars, gap, early, startBar: totalBars});
-    totalBars += bars; gap = false;
+    cues.push({li, segs, inst, bars, auto, minBars, explicit: n != null, gap, early, tempo, holdAt, tailHold, holds, startBar: totalBars});
+    totalBars += bars; gap = false; tempo = null;
   });
+  buildTempo();
   prefs.cursor = Math.max(0, Math.min(prefs.cursor | 0, cues.length - 1));
 }
 function cueAt(bar){
   for (let i = 0; i < cues.length; i++) if (bar < cues[i].startBar + cues[i].bars) return i;
   return cues.length - 1;
 }
+/* ---------- 速度地圖：把「第幾拍」和「經過幾毫秒」互相換算（支援突然變速與漸變） ---------- */
+let tsegs = [];
+function buildTempo(){
+  const B = +song.beats, total = totalBars * B;
+  let bpm = +song.bpm, beat = 0;
+  tsegs = [];
+  const push = (L, b0, b1) => { if (L > 0){ tsegs.push({s:beat, L, b0, b1}); beat += L; } };
+  cues.forEach(c => {
+    if (!c.tempo) return;
+    const at = Math.max(beat, c.startBar * B);
+    push(at - beat, bpm, bpm);
+    if (c.tempo.ramp) push(Math.min((c.tempo.span || c.bars) * B, total - at), bpm, c.tempo.to);
+    bpm = c.tempo.to;
+  });
+  tsegs.push({s:beat, L:Infinity, b0:bpm, b1:bpm});
+  tsegs.forEach(g => { g.f = 1; g.k = g.L === Infinity ? 0 : (g.b1 - g.b0) / g.L; });
+  /* 延長記號：把該句最後一拍的時間拉長成 (1 + 延長拍數) 倍，小節數不變 */
+  const split = at => {
+    const i = tsegs.findIndex(g => at > g.s && at < g.s + g.L); if (i < 0) return;
+    const g = tsegs[i], L1 = at - g.s, mid = g.b0 + g.k * L1;
+    tsegs.splice(i, 1, {s:g.s, L:L1, b0:g.b0, b1:mid, k:g.k, f:g.f}, {s:at, L:g.L - L1, b0:mid, b1:g.b1, k:g.k, f:g.f});
+  };
+  cues.forEach(c => c.holds.forEach(({beat: a, h}) => {
+    split(a); split(a + 1);
+    tsegs.forEach(g => { if (g.s >= a && g.s < a + 1) g.f = 1 + h; });
+  }));
+  let ms = 0;
+  tsegs.forEach(g => { g.ms = ms; if (g.L !== Infinity) ms += segMs(g, g.L) * g.f; });
+}
+const isHold = beat => { const g = segOf(beat); return g.f > 1; };
+function segMs(g, x){ return Math.abs(g.k) < 1e-9 ? 60000 * x / g.b0 : 60000 / g.k * Math.log((g.b0 + g.k * x) / g.b0); }
+function segOf(beat){ let g = tsegs[0]; for (const t of tsegs){ if (beat >= t.s) g = t; else break; } return g; }
+function beatToMs(beat){ const g = segOf(beat); return g.ms + segMs(g, beat - g.s) * g.f; }
+function msToBeat(ms){
+  let g = tsegs[0]; for (const t of tsegs){ if (ms >= t.ms) g = t; else break; }
+  const m = (ms - g.ms) / g.f;
+  return g.s + (Math.abs(g.k) < 1e-9 ? m * g.b0 / 60000 : g.b0 * (Math.exp(g.k * m / 60000) - 1) / g.k);
+}
+function bpmAt(beat){ const g = segOf(beat); return g.L === Infinity ? g.b0 : g.b0 + g.k * (beat - g.s); }
+const fmtBpm = v => String(Math.round(v * 10) / 10);
+
+/* 行尾的 {小節數} 與 +延長拍數，順序不拘 */
+function splitSuffix(t){
+  let n = null, hold = 0;
+  for (let k = 0; k < 2; k++){
+    const a = t.match(/\{\s*(\d{1,3})\s*\}\s*$/);
+    if (a){ n = Math.max(1, +a[1]); t = t.slice(0, a.index).trim(); continue; }
+    const b = t.match(/\+\s*(\d+(?:\.\d+)?)\s*$/);
+    if (b){ hold = Math.min(16, +b[1]); t = t.slice(0, b.index).trim(); continue; }
+  }
+  return {t, n, hold};
+}
+
 /* 顯示用：考慮弱起提前拍數，找出這一拍該亮哪一句 */
 function cueAtBeat(beat){
   let k = 0;
   for (let i = 0; i < cues.length; i++){ if (beat >= cues[i].startBar * song.beats - cues[i].early) k = i; else break; }
   return k;
 }
+/* 重寫一行的結尾：只有小節數和「預設值」不同時才寫 {n} */
+function withBars(raw, c, nb, auto){
+  let t = splitSuffix(raw.trim()).t;
+  if (nb !== auto) t += ' {' + nb + '}';
+  if (c.tailHold) t += ' +' + c.tailHold;
+  return t;
+}
 function setBars(i, nb){
   const c = cues[i]; if (!c) return;
   nb = Math.max(c.minBars, Math.min(999, nb));
   const lines = song.lyrics.split('\n');
-  let t = lines[c.li].replace(/\s*\{\s*\d{1,3}\s*\}\s*$/, '');
-  if (nb !== c.auto) t = t.replace(/\s+$/, '') + ' {' + nb + '}';
-  lines[c.li] = t;
+  lines[c.li] = withBars(lines[c.li], c, nb, c.auto);
   song.lyrics = lines.join('\n');
   $('fLyrics').value = song.lyrics;
   refresh(); saveSoon();
@@ -374,9 +453,9 @@ function renderPreview(){
   if (!cues.length){ el.innerHTML = '<li class="empty">左邊貼上歌詞後，這裡會列出每一句的小節</li>'; $('sumInfo').textContent = ''; return; }
   el.innerHTML = cues.map((c, i) => `<li class="row${c.inst ? ' inst' : ''}${c.gap ? ' gap' : ''}${i === prefs.cursor ? ' sel' : ''}" data-i="${i}">
     <span class="bar">${barNo(c)}</span>
-    <span class="txt">${c.early ? `<span class="pick">提前 ${c.early} 拍</span>` : ''}${c.inst ? esc(c.segs[0]) : c.segs.map(s => s ? `<span class="seg">${esc(s)}</span>` : '<span class="seg rest">～</span>').join('<i class="sep"></i>')}</span>
+    <span class="txt">${c.tempo ? `<span class="pick tempo">${c.tempo.ramp ? `漸變 → ${fmtBpm(c.tempo.to)}` : `速度 ${fmtBpm(c.tempo.to)}`}</span>` : ''}${c.early ? `<span class="pick">提前 ${c.early} 拍</span>` : ''}${c.inst ? esc(c.segs[0]) : c.segs.map((s, k) => (s ? `<span class="seg">${esc(s)}</span>` : '<span class="seg rest">～</span>') + (c.holdAt[k] ? `<span class="hmk">⌒+${c.holdAt[k]}</span>` : '')).join('<i class="sep"></i>')}${c.inst && c.holdAt[0] ? `<span class="hmk">⌒+${c.holdAt[0]}</span>` : ''}</span>
     <span class="stepper"><button data-act="-1" aria-label="少一小節">−</button><b>${c.bars}</b><button data-act="1" aria-label="多一小節">+</button></span></li>`).join('');
-  $('sumInfo').textContent = `${cues.length} 句 · ${totalBars} 小節 · 約 ${fmtDur(totalBars * song.beats * 60 / song.bpm)}`;
+  $('sumInfo').textContent = `${cues.length} 句 · ${totalBars} 小節 · 約 ${fmtDur(beatToMs(totalBars * song.beats) / 1000)}`;
 }
 $('preview').addEventListener('click', e => {
   const row = e.target.closest('.row'); if (!row) return;
@@ -389,12 +468,27 @@ F.title.addEventListener('input', () => { song.title = F.title.value; saveSoon()
 F.bpm.addEventListener('input', () => {
   const v = parseFloat(F.bpm.value), ok = v >= 20 && v <= 400;
   F.bpm.classList.toggle('bad', !ok);
-  if (ok){ song.bpm = v; renderPreview(); saveSoon(); }
+  if (ok){ song.bpm = v; buildTempo(); renderPreview(); saveSoon(); }
 });
 F.bpm.addEventListener('change', () => { F.bpm.value = song.bpm; F.bpm.classList.remove('bad'); });
 F.startBar.addEventListener('input', () => { const v = parseInt(F.startBar.value, 10); if (v >= 1){ song.startBar = v; refresh(); saveSoon(); } });
 F.startBar.addEventListener('change', () => { F.startBar.value = song.startBar; });
-['beats', 'unit', 'defBars', 'lead'].forEach(k => F[k].addEventListener('change', () => { song[k] = +F[k].value; refresh(); saveSoon(); }));
+/* 改「每行預設」時，原本的句子保持原來的小節數（自動補上或拿掉 {n}） */
+F.defBars.addEventListener('change', () => {
+  const nd = +F.defBars.value, before = song.lyrics;
+  const lines = song.lyrics.split('\n');
+  cues.forEach(c => {
+    if (c.segs.length > 1) return;                     /* 有 | 的句子小節數由 | 決定，不受影響 */
+    if (c.explicit === (c.bars !== nd)) return;         /* 寫法已經正確 */
+    lines[c.li] = withBars(lines[c.li], c, c.bars, nd);
+  });
+  song.defBars = nd; song.lyrics = lines.join('\n'); F.lyrics.value = song.lyrics;
+  refresh(); saveSoon();
+  if (song.lyrics !== before) toast(`原本的句子都保留原來的小節數，之後新打的句子才用 ${nd} 小節`, '全部改成新預設', () => {
+    song.lyrics = before; F.lyrics.value = before; refresh(); saveSoon();
+  });
+});
+['beats', 'unit', 'lead'].forEach(k => F[k].addEventListener('change', () => { song[k] = +F[k].value; refresh(); saveSoon(); }));
 F.lyrics.addEventListener('input', () => { song.lyrics = F.lyrics.value; refresh(); saveSoon(); });
 
 /* ---------- 提詞模式：狀態 ---------- */
@@ -408,7 +502,8 @@ function renderLines(){
     lineEls = []; st.cur = -1; renderBeats(); updateInfo(); return;
   }
   linesEl.innerHTML = cues.map((c, i) => `<div class="ln${c.inst ? ' inst' : ''}${c.gap ? ' gap' : ''}" data-i="${i}" data-d="3"><span class="bn">${barNo(c)}</span><span class="tx">${
-    c.inst ? esc(c.segs[0]) : c.segs.map(s => `<span class="seg">${esc(s)}</span>`).join('')
+    c.inst ? esc(c.segs[0]) + (c.holdAt[0] ? `<span class="hold">⌒+${c.holdAt[0]}</span>` : '')
+      : c.segs.map((s, k) => `<span class="seg">${esc(s)}${c.holdAt[k] ? `<span class="hold">⌒+${c.holdAt[k]}</span>` : ''}</span>`).join('')
   }</span>${c.inst ? `<span class="left">${c.bars} 小節</span>` : ''}</div>`).join('');
   lineEls = [...linesEl.children];
   renderBeats();
@@ -433,19 +528,22 @@ function setCurrent(i, seg){
 function markQueued(){ lineEls.forEach(el => el.classList.toggle('queued', st.run && +el.dataset.i === prefs.cursor)); }
 function updateInfo(){
   const c = cues[prefs.cursor];
-  $('pInfo').innerHTML = c ? `${+song.bpm} BPM · ${song.beats}/${song.unit}<br>從第 ${barNo(c)} 小節開始` : '';
+  $('pInfo').innerHTML = c ? `${fmtBpm(bpmAt(c.startBar * song.beats))} BPM · ${song.beats}/${song.unit}<br>從第 ${barNo(c)} 小節開始` : '';
   const o = prefs.offset;
   $('pOffset').innerHTML = `${o > 0 ? '+' : ''}${o} ms<small>字幕偏移</small>`;
 }
 
 /* ---------- 計時引擎 ---------- */
-const beatMs = () => 60000 / song.bpm;
+const beatMs = () => 60000 / bpmAt(st.run ? st.lastPos : 0);
 function start(){
   if (!cues.length || st.run) return;
   const now = performance.now();
   st.startCue = prefs.cursor; st.actual = prefs.cursor;
   st.startBeat = cues[st.startCue].startBar * song.beats;
-  st.t0 = now + song.beats * beatMs() + prefs.offset;
+  st.startMs = beatToMs(st.startBeat);
+  st.cbm = 60000 / bpmAt(st.startBeat);          /* 預備拍用起點那句的速度 */
+  st.lastPos = st.startBeat;
+  st.t0 = now + song.beats * st.cbm + prefs.offset;
   st.run = true; st.queued = false; st.beat = -1; st.countN = 0;
   resumeFollow();
   P.classList.add('running');
@@ -459,6 +557,7 @@ function stop(finished){
   if (!st.queued) prefs.cursor = finished ? st.startCue : st.actual;
   st.queued = false; save();
   countEl.hidden = true; st.countN = 0; beatsOff();
+  st.holding = false; beatEls.forEach(el => el.classList.remove('holding'));
   P.classList.remove('running', 'playing');
   $('pStart').firstChild.nodeValue = '開始';
   lineEls.forEach((el, i) => { const l = el.querySelector('.left'); if (l){ l.textContent = cues[i].bars + ' 小節'; l.classList.remove('last'); } });
@@ -490,8 +589,11 @@ function beatOn(k){
 function beatsOff(){ beatEls.forEach(el => el.classList.remove('on')); }
 function tick(now){
   if (st.run){
-    const bm = beatMs(), B = song.beats;
-    const pos = st.startBeat + (now - st.t0) / bm;
+    const B = song.beats, bm = st.cbm;
+    const pos = now < st.t0 ? st.startBeat - (st.t0 - now) / bm : msToBeat(st.startMs + now - st.t0);
+    st.lastPos = Math.max(st.startBeat, pos);
+    const h = now >= st.t0 && isHold(pos);
+    if (h !== st.holding){ st.holding = h; beatEls.forEach(el => el.classList.toggle('holding', h)); }
     if (pos >= st.startBeat - B){
       const bi = Math.floor(pos);
       if (bi !== st.beat){ st.beat = bi; beatOn(((bi % B) + B) % B); }
