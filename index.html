@@ -73,6 +73,7 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
 .row .seg.rest{color:var(--muted)}
 .row .sep{display:inline-block;width:1px;height:1em;vertical-align:-2px;background:var(--line);margin:0 7px;box-shadow:0 0 0 .5px var(--muted)}
 .row.inst .txt{color:var(--muted);font-style:italic}
+.row .pick{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:0 6px;margin-right:6px;vertical-align:1px;font-style:normal}
 .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .stepper button{width:28px;height:28px;border:0;background:transparent;font-size:16px;line-height:1;color:var(--muted)}
 .stepper button:hover{background:var(--soft);color:var(--text)}
@@ -116,15 +117,22 @@ code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;background:var(--soft);b
 .ln.queued{box-shadow:inset 3px 0 0 #fff}
 .lines .empty{color:rgba(255,255,255,.45);font-size:22px;padding:0}
 
-.beatbar{position:fixed;left:0;right:0;top:0;display:flex;justify-content:center;gap:min(2.4vw,22px);pointer-events:none;
-  padding:max(2.2vh,env(safe-area-inset-top)) 0 3vh;background:linear-gradient(#0b0b0c 72%,rgba(11,11,12,0));z-index:2}
-.bt{--sz:min(9vh,8.5vw,84px);width:var(--sz);height:var(--sz);border-radius:50%;display:flex;align-items:center;justify-content:center;
+.prompter{--n:4;--small:min(9vh,8.5vw,84px);--big:min(30vh,calc((88vw - (var(--n) - 1) * 2.4vw) / var(--n)));
+  --bbh:calc(var(--small) + 6vh)}
+.prompter.playing{--bbh:calc(var(--big) + 9vh)}
+.beatbar{position:fixed;left:0;right:0;top:0;height:calc(var(--bbh) + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);
+  display:flex;align-items:center;justify-content:center;gap:min(2.4vw,28px);pointer-events:none;
+  background:linear-gradient(#0b0b0c 80%,rgba(11,11,12,0));z-index:2;transition:height .35s ease}
+.bt{--sz:var(--small);width:var(--sz);height:var(--sz);flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font-size:calc(var(--sz)*.46);font-weight:700;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.3);background:rgba(255,255,255,.07);
-  transition:background-color .12s,color .12s}
+  will-change:transform;transform:translateZ(0);transition:width .35s ease,height .35s ease,font-size .35s ease}
+.prompter.playing .bt{--sz:var(--big)}
+.prompter.playing .scroller{top:calc(var(--bbh) + env(safe-area-inset-top))}
+.scroller{transition:top .35s ease}
 .bt.on{background:#fff;color:#000}
 .bt.one.on{background:#ff9f1c;color:#000}
 .bt.one:not(.on){color:rgba(255,159,28,.6)}
-.countdown{position:fixed;left:0;right:0;top:calc(min(9vh,8.5vw,84px) + 5vh);height:22vh;display:flex;align-items:center;justify-content:center;pointer-events:none;
+.countdown{position:fixed;left:0;right:0;top:calc(var(--bbh) + env(safe-area-inset-top) - 1vh);height:22vh;display:flex;align-items:center;justify-content:center;pointer-events:none;
   background:linear-gradient(#0b0b0c 70%,rgba(11,11,12,0));z-index:1}
 .countdown div{font-size:min(19vh,26vw);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 
@@ -216,6 +224,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
           <li>結尾多一個 <code>|</code> = 多拖一小節長音</li>
           <li>行尾 <code>{4}</code> = 這句佔 4 小節（右邊 − / + 也會自動幫你寫）</li>
           <li><code>[前奏] {8}</code> = 純音樂段，提詞畫面會倒數剩幾小節</li>
+          <li>弱起（從前一小節後半拍就開始唱）：行首加 <code>&gt;</code> = 這句提前 1 拍亮，<code>&gt;&gt;</code> = 提前 2 拍，也可寫 <code>&gt;1.5</code></li>
         </ul>
       </details>
       <details class="help">
@@ -309,6 +318,9 @@ function parse(){
     let n = null;
     const m = t.match(/\{\s*(\d{1,3})\s*\}\s*$/);
     if (m){ n = Math.max(1, +m[1]); t = t.slice(0, m.index).trim(); }
+    let early = 0;
+    const em = t.match(/^>\s*(\d+(?:\.\d+)?)\s*|^(>+)\s*/);
+    if (em){ early = em[1] ? +em[1] : em[2].length; t = t.slice(em[0].length).trim(); }
     let inst = false;
     const im = t.match(/^\[(.*)\]$/);
     if (im){ inst = true; t = im[1].trim() || '間奏'; }
@@ -317,7 +329,9 @@ function parse(){
     const minBars = segs.length;
     const auto = segs.length > 1 ? segs.length : +song.defBars;
     const bars = Math.max(minBars, n ?? auto);
-    cues.push({li, segs, inst, bars, auto, minBars, gap, startBar: totalBars});
+    const prev = cues[cues.length - 1];
+    if (prev) early = Math.min(early, prev.bars * song.beats - .25);
+    cues.push({li, segs, inst, bars, auto, minBars, gap, early, startBar: totalBars});
     totalBars += bars; gap = false;
   });
   prefs.cursor = Math.max(0, Math.min(prefs.cursor | 0, cues.length - 1));
@@ -325,6 +339,12 @@ function parse(){
 function cueAt(bar){
   for (let i = 0; i < cues.length; i++) if (bar < cues[i].startBar + cues[i].bars) return i;
   return cues.length - 1;
+}
+/* 顯示用：考慮弱起提前拍數，找出這一拍該亮哪一句 */
+function cueAtBeat(beat){
+  let k = 0;
+  for (let i = 0; i < cues.length; i++){ if (beat >= cues[i].startBar * song.beats - cues[i].early) k = i; else break; }
+  return k;
 }
 function setBars(i, nb){
   const c = cues[i]; if (!c) return;
@@ -354,7 +374,7 @@ function renderPreview(){
   if (!cues.length){ el.innerHTML = '<li class="empty">左邊貼上歌詞後，這裡會列出每一句的小節</li>'; $('sumInfo').textContent = ''; return; }
   el.innerHTML = cues.map((c, i) => `<li class="row${c.inst ? ' inst' : ''}${c.gap ? ' gap' : ''}${i === prefs.cursor ? ' sel' : ''}" data-i="${i}">
     <span class="bar">${barNo(c)}</span>
-    <span class="txt">${c.inst ? esc(c.segs[0]) : c.segs.map(s => s ? `<span class="seg">${esc(s)}</span>` : '<span class="seg rest">～</span>').join('<i class="sep"></i>')}</span>
+    <span class="txt">${c.early ? `<span class="pick">提前 ${c.early} 拍</span>` : ''}${c.inst ? esc(c.segs[0]) : c.segs.map(s => s ? `<span class="seg">${esc(s)}</span>` : '<span class="seg rest">～</span>').join('<i class="sep"></i>')}</span>
     <span class="stepper"><button data-act="-1" aria-label="少一小節">−</button><b>${c.bars}</b><button data-act="1" aria-label="多一小節">+</button></span></li>`).join('');
   $('sumInfo').textContent = `${cues.length} 句 · ${totalBars} 小節 · 約 ${fmtDur(totalBars * song.beats * 60 / song.bpm)}`;
 }
@@ -439,7 +459,7 @@ function stop(finished){
   if (!st.queued) prefs.cursor = finished ? st.startCue : st.actual;
   st.queued = false; save();
   countEl.hidden = true; st.countN = 0; beatsOff();
-  P.classList.remove('running');
+  P.classList.remove('running', 'playing');
   $('pStart').firstChild.nodeValue = '開始';
   lineEls.forEach((el, i) => { const l = el.querySelector('.left'); if (l){ l.textContent = cues[i].bars + ' 小節'; l.classList.remove('last'); } });
   markQueued();
@@ -450,11 +470,13 @@ function stop(finished){
 function toggleRun(){ st.run ? stop(false) : start(); }
 function showCount(n){
   countEl.hidden = false; countNum.textContent = n;
+  countNum.getAnimations().forEach(a => a.cancel());
   countNum.animate([{opacity:1, transform:'scale(1.1)'}, {opacity:.5, transform:'scale(1)'}], {duration:Math.min(500, beatMs() * .9), easing:'ease-out', fill:'forwards'});
 }
 let beatEls = [];
 function renderBeats(){
   const bb = $('beatbar'), n = +song.beats;
+  P.style.setProperty('--n', n);
   if (beatEls.length === n) return;
   bb.innerHTML = Array.from({length:n}, (_, i) => `<div class="bt${i ? '' : ' one'}">${i + 1}</div>`).join('');
   beatEls = [...bb.children];
@@ -462,6 +484,7 @@ function renderBeats(){
 function beatOn(k){
   beatEls.forEach((el, i) => el.classList.toggle('on', i === k));
   const el = beatEls[k]; if (!el) return;
+  el.getAnimations().forEach(a => a.cancel());
   el.animate([{transform:'translateY(-14%) scale(1.18)'}, {transform:'translateY(0) scale(1)'}], {duration:Math.min(260, beatMs() * .6), easing:'cubic-bezier(.2,.8,.3,1)'});
 }
 function beatsOff(){ beatEls.forEach(el => el.classList.remove('on')); }
@@ -478,13 +501,14 @@ function tick(now){
       if (n !== st.countN){ st.countN = n; showCount(n); }
     } else {
       if (st.countN){ st.countN = 0; countEl.hidden = true; }
+      if (!P.classList.contains('playing')) P.classList.add('playing');
       if (pos >= totalBars * B){ stop(true); return; }
       st.actual = cueAt(pos / B);
       const disp = Math.min(pos + (+song.lead), totalBars * B - 1e-6);
-      const ci = cueAt(disp / B), c = cues[ci];
+      const ci = cueAtBeat(disp), c = cues[ci];
       let si = -1;
       if (!c.inst){
-        si = Math.min(Math.floor(disp / B) - c.startBar, c.segs.length - 1);
+        si = Math.max(0, Math.min(Math.floor(disp / B) - c.startBar, c.segs.length - 1));
         while (si > 0 && !c.segs[si]) si--;
         if (!c.segs[si]) si = -3;
       }
@@ -504,7 +528,7 @@ function loop(now){ if (st.mode !== 'prompt') return; tick(now); requestAnimatio
 /* ---------- 捲動：自動跟隨 / 手動讓位 ---------- */
 function targetTop(){
   const el = lineEls[st.cur]; if (!el) return null;
-  return el.offsetTop + el.offsetHeight / 2 - scroller.clientHeight * 0.4;
+  return el.offsetTop + el.offsetHeight / 2 - scroller.clientHeight * (P.classList.contains('playing') ? 0.3 : 0.4);
 }
 function followTick(){
   if (!st.follow) return;
